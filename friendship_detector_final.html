@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>友情測謊機 Friendship Detector 💖</title>
+
+<!-- Open Graph meta for LINE / social preview -->
+<meta property="og:title" content="友情測謊機 Friendship Detector 💖" />
+<meta property="og:description" content="測測你的友情誠實指數！誠實回答 35 題，看看你是哪種類型的朋友 💕" />
+<meta property="og:image" content="https://i.imgur.com/4hH1xL2.png" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://poyu-yaya.github.io/friendship-detector/" />
+
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;600;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:'Nunito',sans-serif;background:#FFF7FB;margin:0;padding:24px;display:flex;align-items:center;justify-content:center;min-height:100vh}
+.container{max-width:820px;width:100%;background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(255,150,200,0.12);padding:28px}
+.btn{background:#FF9AC8;color:#fff;border:none;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:800}
+.btn.share-line{background:#06C755;color:#fff}
+.choice{cursor:pointer;border:2px solid transparent;border-radius:10px;padding:8px;margin:4px;display:inline-block}
+.choice.selected{border-color:#FF9AC8;background:#FFE8F3}
+.progress{height:10px;background:#FFEFF7;border-radius:999px;margin-top:10px}
+.progress div{height:100%;width:0%;background:linear-gradient(90deg,#FF9AC8,#FFB0D3);border-radius:999px;transition:width .35s}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1 style="color:#FF5CA2;text-align:center">友情測謊機 💖</h1>
+  <p style="text-align:center;color:#777">誠實回答 35 題，看看你的友情誠實指數！</p>
+  <div class="progress"><div id="bar"></div></div>
+  <h3 id="qnum">第 1 / 35 題</h3>
+  <p id="question">載入中...</p>
+  <div id="choices"></div>
+  <div style="margin-top:12px;text-align:right"><button class="btn" onclick="nextQ()">下一題</button></div>
+
+  <div id="result" style="display:none;text-align:center;margin-top:20px">
+    <h2>你的友情誠實指數：<span id="score" style="color:#FF5CA2"></span>%</h2>
+    <p id="label"></p>
+    <p id="desc" style="color:#777"></p>
+    <button class="btn share-line" onclick="shareLine()">分享到 LINE</button>
+    <button class="btn" onclick="restart()">重新開始</button>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [
+"朋友忘記你生日，你會放在心上嗎？",
+"你曾經偷偷翻過朋友的社群帳號或限時動態嗎？",
+"你會不會在別人面前吐槽好朋友的糗事？",
+"如果你跟朋友喜歡上同一個人，你會先讓他嗎？",
+"朋友約你出門但你懶得動，會假裝有事推掉嗎？",
+"你覺得自己是容易記仇的朋友嗎？",
+"有沒有哪個朋友你表面上很好，其實內心有點煩？",
+"你曾經「忘記回訊息」其實是故意的嗎？",
+"朋友借錢不還，你會直接提還是默默斷聯？",
+"你有沒有把別人告訴你的秘密講出去過？",
+"有朋友哭的時候，你會不知道該怎麼安慰嗎？",
+"如果朋友成功了，你會真心替他開心嗎？",
+"你曾嫉妒過某個朋友的生活或外表嗎？",
+"如果朋友做錯事，你敢直接指出嗎？",
+"朋友約你出門吃飯，但帶了你不喜歡的人，你會怎麼辦？",
+"你曾假裝聽朋友講話，其實在放空嗎？",
+"你會偷看朋友傳訊息時的內容嗎？",
+"如果朋友誤會你但沒機會解釋，你會主動講清楚嗎？",
+"你曾對朋友說過「我沒事」，但其實有事嗎？",
+"你會不會偷偷比較誰跟你的關係比較好？",
+"如果朋友失戀連續三天找你哭，你還會接電話嗎？",
+"你曾經覺得某個朋友太黏人而想保持距離嗎？",
+"你會不會為了不破壞氣氛而說違心的話？",
+"有沒有哪個朋友做了一件讓你失望但沒講出來的事？",
+"朋友忘記帶錢，你會幫他付嗎？（即使很貴）",
+"你曾經羨慕過朋友的感情狀況嗎？",
+"如果朋友說壞話被你聽見，你會怎麼辦？",
+"你覺得朋友之間一定要每天聊天嗎？",
+"朋友突然變得冷淡，你會主動關心嗎？",
+"你曾經後悔跟某人變成朋友嗎？",
+"你有沒有對朋友講過善意的謊言？",
+"你覺得「最好的朋友」可以有超過一個嗎？",
+"如果朋友變紅了（變有名），你會覺得有距離感嗎？",
+"你會在朋友背後為他辯護嗎？",
+"你願意為朋友做過最誇張的事是什麼？"
+];
+const OPTIONS = [{text:"會 / 是",score:2},{text:"看情況",score:1},{text:"不會 / 否",score:0}];
+let cur=0,answers=Array(QUESTIONS.length).fill(null);
+function $(id){return document.getElementById(id)}
+function render(){
+ $('qnum').textContent=`第 ${cur+1} / ${QUESTIONS.length} 題`;
+ $('question').textContent=QUESTIONS[cur];
+ $('choices').innerHTML='';
+ OPTIONS.forEach((o,i)=>{
+   const c=document.createElement('div');
+   c.className='choice'+(answers[cur]===i?' selected':'');
+   c.textContent=o.text;
+   c.onclick=()=>{answers[cur]=i;render()};
+   $('choices').appendChild(c);
+ });
+ $('bar').style.width=(cur/QUESTIONS.length*100)+'%';
+}
+function nextQ(){
+ if(cur<QUESTIONS.length-1){cur++;render();}
+ else showResult();
+}
+function calc(){
+ let total=0,max=QUESTIONS.length*2;
+ answers.forEach(a=>{if(a!==null) total+=OPTIONS[a].score});
+ return Math.round(total/max*100);
+}
+function showResult(){
+ $('qnum').style.display='none';$('question').style.display='none';$('choices').style.display='none';
+ $('result').style.display='block';$('bar').style.width='100%';
+ const percent=calc();$('score').textContent=percent;
+ let label='',desc='';
+ if(percent>=85){label='友情守護者 🛡️';desc='誠實可靠、值得信賴的朋友！';}
+ else if(percent>=65){label='可靠夥伴 🤝';desc='大多時候都是真誠的朋友～';}
+ else if(percent>=40){label='有距離的朋友 🪴';desc='你比較保留，重視界線。';}
+ else{label='自我保護者 🔒';desc='你習慣先保護自己，再給出信任。';}
+ $('label').textContent=label;$('desc').textContent=desc;
+}
+function restart(){location.reload()}
+function shareLine(){
+ const score=calc();
+ const msg=`我的友情誠實指數是 ${score}%！💖\n${$('label').textContent} — ${$('desc').textContent}\n一起玩 👉 https://poyu-yaya.github.io/friendship-detector/`;
+ const url='https://social-plugins.line.me/lineit/share?url='+encodeURIComponent(msg);
+ window.open(url,'_blank');
+}
+render();
+</script>
+</body>
+</html>
